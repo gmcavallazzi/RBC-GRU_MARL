@@ -25,6 +25,8 @@ slurm_*.err
 *.mp4
 *.json
 *.csv
+# Unblock README-embedded figures under docs/
+!docs/*.png
 
 # --- Output / training-state numpy & pickles -----------------------
 # Excludes replay buffers, aux outputs, and steady-state initial

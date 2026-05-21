@@ -126,3 +126,12 @@ python evaluate_dd.py --checkpoint checkpoints_dd_multi/best_checkpoint.pth
 `double_diffusive/submit_dd_fingers*.sh` does the same for the DD case.
 Adjust partitions and account names in the script headers to match your
 cluster.
+
+## Sample result
+
+![Final temperature fields: multi-agent + GRU (top) vs. multi-agent without GRU (bottom).](docs/figure6_gru_vs_nogru.png)
+
+*Figure 6 of the paper.* Final temperature fields after evaluation: the
+multi-agent policy with a GRU recurrence (top) and the same policy
+without recurrence (bottom). Both reach cell coalescence, but the GRU
+variant achieves it earlier during training.
