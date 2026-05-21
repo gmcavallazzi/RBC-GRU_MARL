@@ -1,0 +1,113 @@
+# Salt-finger DRL control — TEMPERATURE actuation
+#
+# Physics: Ra=7e6, Pr=7 (water), Le=100, N_rho=0.167
+# BCs: Dirichlet T walls (controlled bottom), no-flux S walls (fingers sustained)
+# IC: salt_finger — step profiles at mid-height (hot+salty above, cold+fresh below)
+#
+# The agent controls bottom-wall TEMPERATURE segments. T diffuses 100x faster
+# than S (Le=100), so perturbations take effect quickly. Horizontal T anomalies
+# create local buoyancy gradients → lateral flow → finger coalescence.
+# Salinity has no-flux walls so the salt interface persists and fingers develop
+# naturally from the mid-height step profile.
+#
+# IMPORTANT: after the first warmup run, update reward.n_shift to match
+# the uncontrolled baseline Nu.
+
+solver:
+  nx: 128
+  ny: 512
+  Ra: 7000000
+  Pr: 7.0
+  Le: 100.0
+  N_rho: 0.167
+  dt: 0.003
+  Lx: 0.6667
+  T_H: 1.0
+  T_C: 0.0
+  S_H: 1.0
+  S_C: 0.0
+  bc_type_T: "fixed"       # Dirichlet T walls (controllable)
+  bc_type_S: "no_flux"     # no-flux S walls (salt interface persists)
+  device: "cuda"
+  dtype: "float32"
+  compile: false
+  initial_condition: "salt_finger"
+
+control:
+  type: "temperature"    # agents control bottom-wall temperature segments
+  n_segments: 8          # 8 agents (divides 128 evenly; 16 columns each)
+  n_substeps: 500        # action_dt ~ 1.5 t.u. (thermal response is fast)
+  action_scaling: 0.5    # max T perturbation (smaller than S — T is more potent)
+  smooth_fraction: 0.1
+  halo_cells: 2
+
+observation:
+  include_prev_action: true
+  normalize: true
+  downsample_factor: 4
+
+reward:
+  objective: "maximize_nusselt"
+  nusselt_baseline: 8.6
+  global_weight: 1.0
+  beta: 0.0015
+  n_shift: 7.5
+  m_scale: 1.0
+  action_penalty:
+    lambda_energy: 0.0
+    lambda_smooth: 0.0
+    lambda_temporal: 0.0
+
+training:
+  max_episodes: 350
+  episode_length: 200
+  batch_size: 64
+  buffer_size: 50000
+  learning_starts: 800
+  train_freq: 10
+  gradient_steps: 10
+  actor_lr: 0.0005
+  critic_lr: 0.001
+  tau: 0.005
+  gamma: 0.99
+  exploration_noise: 0.1
+  policy_noise: 0.1
+  noise_clip: 0.5
+  policy_freq: 2
+  lambda_zero: 2.0
+  lambda_smooth: 0.02
+  lambda_temporal: 0.025
+  lambda_energy: 0.1
+  gradient_clip: 0.75
+  save_freq: 25
+  warmup_time_units: 50    # short warmup — catch fingers before S homogenizes
+
+maddpg:
+  actor_channels: [16, 32]
+  critic_conv: [32, 64, 32]
+  critic_mlp: [256, 128]
+  actor_lr: 0.0005
+  critic_lr: 0.001
+  tau: 0.005
+  gamma: 0.99
+  lambda_temporal: 0.025
+  lambda_spatial: 0.05
+  lambda_zero: 0.1
+  lambda_energy: 0.1
+  differentiable_zero_mean: true
+  batch_size: 32
+  gradient_steps: 4
+  train_freq: 20
+  action_noise:
+    initial_sigma: 0.15
+    final_sigma: 0.01
+    decay_episodes: 150
+
+recurrence:
+  enabled: true
+  hidden_size: 64
+  sequence_length: 16
+  burn_in_length: 4
+
+logging:
+  snapshot_fracs: [0.1, 0.5, 0.75]

@@ -1,0 +1,48 @@
+# --- Python bytecode -----------------------------------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# --- Claude / development notes ------------------------------------
+CLAUDE.md
+.claude/
+notes_kth_comparison.md
+
+# --- Manuscript & report artefacts ---------------------------------
+report/
+*.zip
+
+# --- Training-time logs --------------------------------------------
+logs_*/
+*.log
+slurm_*.out
+slurm_*.err
+
+# --- Output figures, videos, and hard data -------------------------
+*.png
+*.pdf
+*.mp4
+*.json
+*.csv
+
+# --- Output / training-state numpy & pickles -----------------------
+# Excludes replay buffers, aux outputs, and steady-state initial
+# conditions (regeneratable by running the solver from scratch).
+*.pkl
+*.npz
+
+# --- Model weights: keep only best_checkpoint.pth -----------------
+# Drops per-epoch snapshots; best_checkpoint.pth is preserved.
+checkpoint_ep_*.pth
+
+# --- Auxiliary plot-data caches ------------------------------------
+plot_data/
+
+# --- OS junk -------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Editor swap files ---------------------------------------------
+*.swp
+*.swo

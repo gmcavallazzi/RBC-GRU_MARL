@@ -1,0 +1,100 @@
+# Configuration for Rayleigh-Benard Convection DRL control
+# Reproduces: Vignon et al. (2023) arXiv:2304.02370
+# "Effective control of 2D Rayleigh-Benard convection: invariant MARL"
+
+solver:
+  nx: 96                # Fourier modes in x (paper: 96)
+  ny: 64                # wall-normal points (paper: 64)
+  Ra: 10000             # Rayleigh number
+  Pr: 0.71              # Prandtl number (air)
+  dt: 0.002             # time step (explicit Euler needs smaller dt than paper's 0.05 IMEX)
+  Lx: 6.283185307       # domain width = 2*pi
+  T_H: 2.0              # hot wall temperature (bottom)
+  T_C: 1.0              # cold wall temperature (top)
+  device: "cpu"
+  dtype: "float32"
+  compile: false
+  initial_condition: "adverse_gradient"
+
+control:
+  type: "temperature"   # Dirichlet temperature control on bottom wall
+  n_segments: 10        # paper: N = 10
+  n_substeps: 750       # action duration = 1.5 time units (1.5/0.002 = 750)
+  action_scaling: 0.75  # C = 0.75, max |perturbation|
+  smooth_fraction: 0.1  # cubic smoothing at 10% of segment edges
+  halo_cells: 2         # for multi-agent local observations
+
+observation:
+  include_prev_action: false
+  normalize: true
+  downsample_factor: 2  # 96x64 -> 48x32 observation fields
+  # Paper uses 32x8 probes, but CNN works better with 2D fields
+  n_probes_x: 32        # for probe-based obs (not used with CNN)
+  n_probes_y: 8         # for probe-based obs (not used with CNN)
+  time_avg_steps: 4     # paper averages obs over 4 time steps
+
+reward:
+  objective: "minimize_nusselt"
+  nusselt_baseline: 2.68          # baseline Nu from paper (Fig. 6)
+  global_weight: 1.0
+  beta: 0.0015                    # MARL local reward weight (paper Eq. 10)
+  n_shift: 2.67                   # paper: n = 2.67
+  m_scale: 1.0                    # paper: m = 1
+  action_penalty:
+    lambda_energy: 0.0
+    lambda_smooth: 0.0
+    lambda_temporal: 0.0
+
+training:
+  max_episodes: 350             # paper: 350 CFD episodes
+  episode_length: 200           # paper: 200 actions per episode
+  batch_size: 64
+  buffer_size: 100000
+  learning_starts: 600
+  train_freq: 10
+  gradient_steps: 10
+  actor_lr: 0.001               # paper: 1e-3
+  critic_lr: 0.001
+  tau: 0.005
+  gamma: 0.99                   # paper: 0.99
+  exploration_noise: 0.1
+  policy_noise: 0.1
+  noise_clip: 0.5
+  policy_freq: 2
+  lambda_zero: 2.0
+  lambda_smooth: 0.02
+  lambda_temporal: 0.025
+  lambda_energy: 0.1
+  gradient_clip: 0.75
+  save_freq: 25
+  warmup_time_units: 400        # paper: baseline convergence = 400 time units
+
+maddpg:
+  actor_channels: [16, 32]
+  critic_conv: [32, 64, 32]
+  critic_mlp: [256, 128]
+  actor_lr: 0.001              # paper: 1e-3
+  critic_lr: 0.001
+  tau: 0.005
+  gamma: 0.99
+  lambda_temporal: 0.025
+  lambda_spatial: 0.05
+  lambda_zero: 0.1
+  lambda_energy: 0.1
+  differentiable_zero_mean: true
+  batch_size: 32
+  gradient_steps: 4
+  train_freq: 20
+  action_noise:
+    initial_sigma: 0.1
+    final_sigma: 0.01
+    decay_episodes: 100
+
+recurrence:
+  enabled: false
+  hidden_size: 64
+  sequence_length: 16
+  burn_in_length: 4
+
+logging:
+  snapshot_fracs: [0.1, 0.5, 0.75]
